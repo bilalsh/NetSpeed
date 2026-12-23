@@ -128,10 +128,7 @@ final class StatusBarController {
             lines = [uploadText]
         }
 
-        let image = Self.renderContent(
-            lines: lines,
-            fontSize: settings.fontSize.points
-        )
+        let image = Self.renderContent(lines: lines)
 
         contentView.image = image
         contentWidthConstraint.constant = image.size.width
@@ -157,6 +154,12 @@ final class StatusBarController {
     /// that follows it.
     private static let glyphSize: CGFloat = 18
     private static let glyphTextGap: CGFloat = 4
+    /// Menu-bar text sizes. Two stacked lines must stay small enough to fit
+    /// the menu bar's height; a single line matches the point size macOS uses
+    /// for the menu-bar clock and date, queried from the system so it tracks
+    /// whatever the OS actually uses rather than a hardcoded guess.
+    private static let twoLineFontSize: CGFloat = 9.5
+    private static let oneLineFontSize: CGFloat = NSFont.menuBarFont(ofSize: 0).pointSize
     /// Breathing room before the glyph and after the text, so the content
     /// doesn't sit flush against the menu's highlight edge when the status
     /// item is active.
@@ -164,14 +167,25 @@ final class StatusBarController {
     private static let trailingPadding: CGFloat = 2
 
     /// Draws the glyph and one or two lines of text into a single bitmap,
-    /// sized exactly to its content, with explicit Y-coordinates for each
-    /// line rather than relying on stack-view layout.
-    private static func renderContent(lines: [String], fontSize: CGFloat) -> NSImage {
+    /// with explicit Y-coordinates for each line rather than relying on
+    /// stack-view layout. The text field is a constant width (see
+    /// `reservedTextWidth`) rather than hugging the current reading, so the
+    /// status item's length never changes as the numbers tick.
+    private static func renderContent(lines: [String]) -> NSImage {
+        let fontSize: CGFloat = lines.count == 2 ? twoLineFontSize : oneLineFontSize
         let font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .regular)
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
 
         let lineSizes = lines.map { ($0 as NSString).size(withAttributes: attributes) }
-        let textWidth = ceil(lineSizes.map(\.width).max() ?? 0)
+        // Lay the text out in a field of fixed width — the widest reading any
+        // realistic speed produces — instead of fitting the current text, so
+        // the status item's length (and the position of neighbouring menu-bar
+        // icons) never changes as the numbers tick. The field only grows if a
+        // reading somehow exceeds it, so nothing is ever clipped.
+        let textWidth = max(
+            Self.reservedTextWidth(attributes: attributes),
+            lineSizes.map(\.width).max() ?? 0
+        )
 
         // A little vertical padding above/below so the glyph doesn't touch
         // the top/bottom edge of the status item's highlight when active.
@@ -215,6 +229,32 @@ final class StatusBarController {
         return image
     }
 
+    /// Width of the widest plausible reading, used as a constant text-field
+    /// width so the status item's length never changes as the numbers tick
+    /// (which would otherwise shove neighbouring menu-bar icons around).
+    ///
+    /// Because `SpeedFormatter` rounds the [1000, 1024) band of any unit up
+    /// into the next unit, the mantissa is always < 1000 and never carries a
+    /// thousands separator. The widest line is therefore a "999.9" mantissa
+    /// plus a two-letter unit (kB/MB/GB/TB/PB are all two letters), e.g.
+    /// "↓ 999.9 MB/s"; measuring that for both arrows reserves enough for
+    /// every speed a real connection produces. Absurd values past the largest
+    /// unit are covered by the field-growing fallback in `renderContent`
+    /// rather than being clipped.
+    private static func reservedTextWidth(
+        attributes: [NSAttributedString.Key: Any]
+    ) -> CGFloat {
+        let templates = [
+            "↓ 999.9 MB/s",
+            "↑ 999.9 MB/s",
+        ]
+        return ceil(
+            templates
+                .map { ($0 as NSString).size(withAttributes: attributes).width }
+                .max() ?? 0
+        )
+    }
+
     /// Draws the monochrome "N" glyph into `rect`, using the *exact* path
     /// data from the real app icon (`app-icon.svg`) — not a simplified
     /// approximation — so the menu-bar glyph is guaranteed to match it.
@@ -222,15 +262,17 @@ final class StatusBarController {
     /// curves `NSBezierPath` supports (`CP1 = p0 + 2/3*(q-p0)`,
     /// `CP2 = p1 + 2/3*(q-p1)`, the standard quadratic-to-cubic formula).
     ///
-    /// The SVG places the glyph with `transform="translate(0.7 1.4)
-    /// scale(0.03)"` in an 18x18, y-down viewBox. `NSImage(flipped: false)`
-    /// draws in a y-up space, so the same visual result needs the
-    /// translate/scale folded together with a y-flip. Working through
-    /// `ns_y = 18 - (1.4 + 0.03 * svg_y) = 16.6 - 0.03 * svg_y` gives an
-    /// equivalent transform of translate(0.7, 16.6) + scale(0.03, -0.03) —
-    /// same x handling, y scaled negative to flip it. Verified against the
-    /// path's first point (100, 8), which should land near the top of the
-    /// canvas in both spaces; it does (SVG y=1.64, NS y=16.36 of 18).
+    /// The glyph paths in `app-icon.svg` are authored in a 556x514, y-down
+    /// local space — the SVG wraps them in `translate(261.8 280.7)
+    /// scale(0.9)` to center the artwork on its 1024x1024 tile, but the
+    /// coordinates used here are the raw 556x514 ones. `NSImage(flipped:
+    /// false)` draws y-up, so fitting the artwork into the 18x18 canvas
+    /// means scaling it down and flipping y: `scale(0.03)` keeps both
+    /// dimensions inside 18pt (0.03x556 = 16.68 wide, 0.03x514 = 15.42
+    /// tall), and `translate(0.7, 16.6)` with a negative y-scale centers
+    /// the flipped result. Verified against the path's first point
+    /// (100, 8), which should land near the top of the canvas: NS y =
+    /// 16.6 - 0.03x8 = 16.36 of 18.
     ///
     /// `rect` is expected to be 18x18 (`glyphSize`); this additionally
     /// scales by `rect.width / 18` so the glyph still fits if that ever
@@ -303,7 +345,7 @@ final class StatusBarController {
         downPath.fill()
     }
 
-    // MARK: - Formatting (unchanged behaviour)
+    // MARK: - Formatting
 
     private func format(arrow: String, value: Double?) -> String {
         guard let value else {
@@ -314,24 +356,7 @@ final class StatusBarController {
             return "\(arrow) 0"
         }
 
-        // Avoid displaying raw byte rates such as "960 bytes/s".
-        if value < 1_024 {
-            let kilobytes = Int(ceil(value / 1_024))
-            return "\(arrow) \(kilobytes) kB/s"
-        }
-
-        let bytes = Int64(value.rounded())
-
-        let formatted = bytes.formatted(
-            .byteCount(
-                style: .binary,
-                allowedUnits: .all,
-                spellsOutZero: false,
-                includesActualByteCount: false
-            )
-        )
-
-        return "\(arrow) \(formatted)/s"
+        return "\(arrow) \(SpeedFormatter.rate(value))/s"
     }
 
     // MARK: - Actions
