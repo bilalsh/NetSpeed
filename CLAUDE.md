@@ -30,8 +30,9 @@ it's distributed. This file covers how to *work on* the repo.
 ```text
 .github/workflows/         CI build and release workflows
 Sources/NetSpeed/          Swift sources
+Tests/NetSpeedTests/       NetworkSampler unit tests (swift test)
 Resources/AppIcon.iconset  App icon at all macOS sizes (built into AppIcon.icns)
-docs/branding/              Icon and GitHub social-preview artwork (SVG + PNG)
+docs/branding/             Icon and GitHub social-preview artwork (SVG + PNG)
 build.sh                   Builds, signs and optionally installs NetSpeed.app
 LICENSE                    GNU General Public License v3.0
 ```
