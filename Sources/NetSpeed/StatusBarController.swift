@@ -233,24 +233,20 @@ final class StatusBarController {
     /// width so the status item's length never changes as the numbers tick
     /// (which would otherwise shove neighbouring menu-bar icons around).
     ///
-    /// `ByteCountFormatter` widens its output for values in [1000, 1024) of
-    /// any unit, switching to a thousands-separated mantissa ("1,009 bytes")
-    /// that is wider than the plain "999 bytes" form. The widest realistic
-    /// lines are the bytes comma band ("↓ 1,023 bytes/s", ~1 kB/s of
-    /// background traffic) and the MB comma band ("↓ 1,023.9 MB/s", ~8 Gbps);
-    /// measuring both for both arrows reserves enough for every speed a real
-    /// connection produces. Larger values roll into the next unit ("1.2 GB");
-    /// anything past these bands (e.g. the GB comma band at ~1 TB/s) is
-    /// covered by the field-growing fallback in `renderContent` rather than
-    /// being clipped.
+    /// Because `SpeedFormatter` rounds the [1000, 1024) band of any unit up
+    /// into the next unit, the mantissa is always < 1000 and never carries a
+    /// thousands separator. The widest line is therefore a "999.9" mantissa
+    /// plus a two-letter unit (kB/MB/GB/TB/PB are all two letters), e.g.
+    /// "↓ 999.9 MB/s"; measuring that for both arrows reserves enough for
+    /// every speed a real connection produces. Absurd values past the largest
+    /// unit are covered by the field-growing fallback in `renderContent`
+    /// rather than being clipped.
     private static func reservedTextWidth(
         attributes: [NSAttributedString.Key: Any]
     ) -> CGFloat {
         let templates = [
-            "↓ 1,023 bytes/s",
-            "↑ 1,023 bytes/s",
-            "↓ 1,023.9 MB/s",
-            "↑ 1,023.9 MB/s",
+            "↓ 999.9 MB/s",
+            "↑ 999.9 MB/s",
         ]
         return ceil(
             templates
@@ -349,7 +345,7 @@ final class StatusBarController {
         downPath.fill()
     }
 
-    // MARK: - Formatting (unchanged behaviour)
+    // MARK: - Formatting
 
     private func format(arrow: String, value: Double?) -> String {
         guard let value else {
@@ -360,24 +356,7 @@ final class StatusBarController {
             return "\(arrow) 0"
         }
 
-        // Avoid displaying raw byte rates such as "960 bytes/s".
-        if value < 1_024 {
-            let kilobytes = Int(ceil(value / 1_024))
-            return "\(arrow) \(kilobytes) kB/s"
-        }
-
-        let bytes = Int64(value.rounded())
-
-        let formatted = bytes.formatted(
-            .byteCount(
-                style: .binary,
-                allowedUnits: .all,
-                spellsOutZero: false,
-                includesActualByteCount: false
-            )
-        )
-
-        return "\(arrow) \(formatted)/s"
+        return "\(arrow) \(SpeedFormatter.rate(value))/s"
     }
 
     // MARK: - Actions
