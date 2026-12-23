@@ -9,25 +9,6 @@ import Combine
 import Foundation
 import ServiceManagement
 
-/// Font sizes offered for the menu-bar text.
-enum MenuBarFontSize: Int, CaseIterable, Identifiable, Sendable {
-    case small = 9
-    case medium = 10
-    case large = 11
-
-    var id: Int { rawValue }
-
-    var points: Double { Double(rawValue) }
-
-    var label: String {
-        switch self {
-        case .small: "Small (9 pt)"
-        case .medium: "Medium (10 pt)"
-        case .large: "Large (11 pt)"
-        }
-    }
-}
-
 /// User preferences.
 ///
 /// Display preferences are persisted in `UserDefaults`. Launch-at-login is
@@ -40,7 +21,6 @@ final class AppSettings: ObservableObject {
     private enum Key {
         static let showDownload = "showDownload"
         static let showUpload = "showUpload"
-        static let fontSize = "fontSize"
     }
 
     private let defaults: UserDefaults
@@ -53,10 +33,6 @@ final class AppSettings: ObservableObject {
 
     @Published var showUpload: Bool {
         didSet { defaults.set(showUpload, forKey: Key.showUpload) }
-    }
-
-    @Published var fontSize: MenuBarFontSize {
-        didSet { defaults.set(fontSize.rawValue, forKey: Key.fontSize) }
     }
 
     /// Mirrors `SMAppService.mainApp.status == .enabled`.
@@ -74,8 +50,7 @@ final class AppSettings: ObservableObject {
 
         defaults.register(defaults: [
             Key.showDownload: true,
-            Key.showUpload: true,
-            Key.fontSize: MenuBarFontSize.medium.rawValue
+            Key.showUpload: true
         ])
 
         var download = defaults.bool(forKey: Key.showDownload)
@@ -91,9 +66,6 @@ final class AppSettings: ObservableObject {
 
         showDownload = download
         showUpload = upload
-        fontSize = MenuBarFontSize(
-            rawValue: defaults.integer(forKey: Key.fontSize)
-        ) ?? .medium
 
         launchAtLogin = false
         refreshLaunchAtLogin()

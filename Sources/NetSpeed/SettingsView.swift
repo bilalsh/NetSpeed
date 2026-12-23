@@ -26,16 +26,6 @@ struct SettingsView: View {
                 Text("At least one speed always stays visible.")
             }
 
-            Section("Font Size") {
-                Picker("Font size", selection: $settings.fontSize) {
-                    ForEach(MenuBarFontSize.allCases) { size in
-                        Text(size.label).tag(size)
-                    }
-                }
-                .pickerStyle(.radioGroup)
-                .labelsHidden()
-            }
-
             Section("General") {
                 Toggle(
                     "Launch at login",

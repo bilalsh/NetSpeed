@@ -128,10 +128,7 @@ final class StatusBarController {
             lines = [uploadText]
         }
 
-        let image = Self.renderContent(
-            lines: lines,
-            fontSize: settings.fontSize.points
-        )
+        let image = Self.renderContent(lines: lines)
 
         contentView.image = image
         contentWidthConstraint.constant = image.size.width
@@ -157,6 +154,12 @@ final class StatusBarController {
     /// that follows it.
     private static let glyphSize: CGFloat = 18
     private static let glyphTextGap: CGFloat = 4
+    /// Menu-bar text sizes. Two stacked lines must stay small enough to fit
+    /// the menu bar's height; a single line matches the point size macOS uses
+    /// for the menu-bar clock and date, queried from the system so it tracks
+    /// whatever the OS actually uses rather than a hardcoded guess.
+    private static let twoLineFontSize: CGFloat = 9.5
+    private static let oneLineFontSize: CGFloat = NSFont.menuBarFont(ofSize: 0).pointSize
     /// Breathing room before the glyph and after the text, so the content
     /// doesn't sit flush against the menu's highlight edge when the status
     /// item is active.
@@ -168,7 +171,8 @@ final class StatusBarController {
     /// stack-view layout. The text field is a constant width (see
     /// `reservedTextWidth`) rather than hugging the current reading, so the
     /// status item's length never changes as the numbers tick.
-    private static func renderContent(lines: [String], fontSize: CGFloat) -> NSImage {
+    private static func renderContent(lines: [String]) -> NSImage {
+        let fontSize: CGFloat = lines.count == 2 ? twoLineFontSize : oneLineFontSize
         let font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .regular)
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
 
