@@ -133,10 +133,17 @@ final class AppSettings: ObservableObject {
     func applyFirstRunLaunchAtLoginDefault() {
         let flag = "didApplyLaunchAtLoginDefault"
         guard !defaults.bool(forKey: flag) else { return }
-        defaults.set(true, forKey: flag)
 
         if SMAppService.mainApp.status == .notRegistered {
             setLaunchAtLogin(true)
+        }
+
+        // Only consume the first-run default once it actually took effect.
+        // If registration threw (a transient SMAppService failure), leave
+        // the flag unset so the next launch retries instead of silently
+        // losing the default.
+        if launchAtLoginError == nil {
+            defaults.set(true, forKey: flag)
         }
     }
 }
