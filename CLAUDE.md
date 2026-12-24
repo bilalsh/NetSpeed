@@ -258,8 +258,11 @@ contribution process in mind.
 
 ## Distribution notes
 
-- Not notarized — first launch requires right-click → Open, or
-  `xattr -cr /Applications/NetSpeed.app`.
+- Not notarized — on recent macOS (26+) the first launch of a downloaded
+  copy is hard-blocked: the dialog only offers Move to Trash / Done (the
+  right-click → Open bypass is gone). First launch requires
+  `xattr -cr /Applications/NetSpeed.app`, or **Open Anyway** in System
+  Settings → Privacy & Security.
 - Homebrew distribution was considered and deliberately deferred: an
   official `homebrew/cask` entry needs notarization, and a personal tap was
   judged not worth it for now.
