@@ -45,7 +45,13 @@ Choose **Settings…** from the menu-bar item to configure:
 
 Grab the latest `NetSpeed-x.y.z.zip` from the [Releases](https://github.com/bilalsh/NetSpeed/releases/latest) page, unzip it, and move `NetSpeed.app` to `/Applications`. Moving it there before first launch means launch-at-login points at a stable location.
 
-The app is ad-hoc signed and not notarized, so on first launch right-click → **Open** (or run `xattr -cr /Applications/NetSpeed.app`).
+The app is ad-hoc signed and not notarized, so macOS blocks the first launch of the downloaded copy. On recent macOS versions (26+) the old right-click → **Open** bypass is gone — the block dialog only offers **Move to Trash** / **Done**. Click **Done**, clear the quarantine flag, and launch again:
+
+```sh
+xattr -cr /Applications/NetSpeed.app
+```
+
+Alternatively, **System Settings → Privacy & Security** offers an **Open Anyway** button for the blocked app (on recent macOS that approval can expire and need repeating).
 
 ## Build
 
