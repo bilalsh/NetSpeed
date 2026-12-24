@@ -3,13 +3,28 @@ name: Build
 on:
   push:
     branches: [main]
-  pull_request:
+    # Docs-only merges don't need build validation, so they don't trigger a
+    # run at all. Code changes get a post-merge run on main as a sanity
+    # check and to keep the README badge fresh.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
 
 permissions:
   contents: read
 
+# This workflow deliberately does not gate merges: the branch ruleset on
+# main has no required status checks, and PRs aren't built at all. The
+# actual gate is local — build and test before pushing (`swift build &&
+# swift test`, or `./build.sh`). The hosted macOS runner pool is scarce and
+# slow to queue, and waiting on it for changes that were already built and
+# tested on the target OS buys nothing. This run is a post-merge sanity
+# check and the source of the README badge; releases (release.yml) are the
+# only other place hosted macOS runners are used.
 jobs:
   build:
+    name: build
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
