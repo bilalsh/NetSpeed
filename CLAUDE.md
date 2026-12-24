@@ -45,6 +45,7 @@ Key source files and their responsibilities:
 | `AppSettings.swift` | `UserDefaults`-backed preferences + `SMAppService` login-item state |
 | `NetworkSampler.swift` | Turns raw byte counters into a bytes/sec rate between two samples |
 | `NetworkCounterReader.swift` | Low-level `sysctl`/`if_msghdr2` interface byte-counter reading |
+| `SpeedFormatter.swift` | Formats a byte rate as a bounded-width "999.9 MB"-style string — no thousands separators |
 | `StatusBarController.swift` | Renders the status item content as a single hand-drawn `NSImage`; menu |
 | `SettingsWindowController.swift` | Hosts `SettingsView` in a plain `NSWindow` (no SwiftUI `Settings` scene) |
 | `SettingsView.swift` | The Settings window UI |
@@ -134,6 +135,14 @@ swift test   # requires Xcode, not just Command Line Tools
   not the concrete type, so tests can inject a scripted stub. Keep this
   indirection — don't widen the protocol or collapse it back to the
   concrete type.
+- **`SpeedFormatter`'s output width is provably bounded.** It rounds the
+  [1000, 1024) band of any unit *up* into the next unit, so the mantissa is
+  always < 1000 and a thousands separator can never appear — that's what
+  makes `StatusBarController.reservedTextWidth` a constant that never needs
+  to grow as readings tick (and keeps the status item from shoving
+  neighbouring menu-bar icons). Don't reintroduce `ByteCountFormatter` or
+  any comma-formatted output; `SpeedFormatterTests` scans the whole
+  realistic range to guard this.
 
 ## Git workflow
 
