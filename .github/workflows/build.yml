@@ -3,13 +3,89 @@ name: Build
 on:
   push:
     branches: [main]
+    # Docs-only merges don't need build validation, so they don't trigger a
+    # run at all. Code changes still get a post-merge run on main to keep the
+    # README badge fresh.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
   pull_request:
 
 permissions:
   contents: read
 
+# The hosted macOS runner pool is scarce and queue times can run long, so the
+# expensive build+test only runs when something that affects the Swift build
+# actually changed. A docs-only PR still gets a "build" check (the branch
+# ruleset on main requires it) — it just runs on a cheap Ubuntu runner and
+# passes without ever touching a Mac.
+#
+# Job graph:
+#   changes     (ubuntu, fast) — diffs the push/PR and reports whether any
+#               non-docs file changed
+#   macos-build (macos-26)     — the real `swift build` + `swift test`, only
+#               when `changes` says code changed
+#   build       (ubuntu, fast) — the check the branch ruleset requires. It
+#               always runs and mirrors macos-build's outcome, so docs-only
+#               PRs pass quickly and broken code still fails the gate.
 jobs:
-  build:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      swift: ${{ steps.filter.outputs.swift }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history so the base/head SHAs of the diff are always
+          # present, whatever event triggered the run.
+          fetch-depth: 0
+
+      - name: Detect code changes
+        id: filter
+        run: |
+          set -euo pipefail
+
+          swift=true
+          case "${{ github.event_name }}" in
+            pull_request)
+              base="${{ github.event.pull_request.base.sha }}"
+              head="${{ github.event.pull_request.head.sha }}"
+              ;;
+            push)
+              base="${{ github.event.before }}"
+              head="${{ github.sha }}"
+              ;;
+          esac
+
+          # No usable before-sha (first push to a new branch, force-push) or
+          # an unknown event type: assume code changed. That's the safe
+          # direction — an unnecessary macOS build is fine, a skipped one is
+          # not.
+          zero=0000000000000000000000000000000000000000
+          if [ -n "${base:-}" ] && [ "$base" != "$zero" ] && [ -n "${head:-}" ]; then
+            changed=false
+            docs_only=true
+            while IFS= read -r file; do
+              changed=true
+              case "$file" in
+                *.md|docs/*|LICENSE) ;;
+                *) docs_only=false; break ;;
+              esac
+            done < <(git diff --name-only "$base" "$head")
+
+            if [ "$changed" = true ] && [ "$docs_only" = true ]; then
+              swift=false
+            fi
+          fi
+
+          echo "swift=$swift" >> "$GITHUB_OUTPUT"
+
+  macos-build:
+    name: macos-build
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
@@ -24,3 +100,21 @@ jobs:
 
       - name: Test
         run: swift test
+
+  build:
+    name: build
+    needs: [changes, macos-build]
+    # Run even when a needed job failed or was skipped, so the required
+    # "build" check is always reported: a docs-only PR skips macos-build and
+    # must still pass, and a failed macos-build must still fail this gate.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror upstream outcomes
+        run: |
+          if [ "${{ needs.changes.result }}" = "failure" ] || \
+             [ "${{ needs.macos-build.result }}" = "failure" ]; then
+            echo "::error::A required upstream check failed."
+            exit 1
+          fi
+          echo "swift changed: ${{ needs.changes.outputs.swift }}; macos-build: ${{ needs.macos-build.result }}"
