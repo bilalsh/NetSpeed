@@ -139,18 +139,22 @@ swift test   # requires Xcode, not just Command Line Tools
 
 - **No direct pushes to `main`.** A branch ruleset on `main` enforces: no
   bypass, restrict deletions, block force pushes, require a PR (0 required
-  approvals, since this is a personal-use project), require the CI build
-  check to pass, require linear history, and squash/rebase merges only
-  (merge commits are disallowed).
-- **Always work on a feature branch**, open a PR, let CI run, then merge.
+  approvals, since this is a personal-use project), require linear history,
+  and squash/rebase merges only (merge commits are disallowed). There is no
+  required status check — CI does not gate merges.
+- **Always work on a feature branch**, build and test locally before
+  pushing (`swift build && swift test`, or `./build.sh`), open a PR, then
+  merge. The `Build` workflow runs only after a merge lands on `main`
+  (post-merge sanity check + README badge), not on PRs.
 - **Conventional commits**: `feat:`, `fix:`, `chore:`, `docs:`, `build:`,
   `ci:` — small, focused commits.
 - **Merge strategy**:
   - Single-commit PR → **squash merge**
   - Multi-commit PR → **rebase merge**
   - Auto-merge is enabled on the repo — typical flow is
-    `gh pr merge --squash --auto` (or `--rebase --auto`), which merges
-    automatically once the required CI check passes.
+    `gh pr merge --squash --auto` (or `--rebase --auto`). With no required
+    status checks, `--auto` merges as soon as the PR is mergeable — there
+    is no CI wait.
 - **Split unrelated changes into separate PRs**, merged independently in
   order, rather than bundling them — e.g. a feature change, a version bump,
   a tag, and a README update each get their own PR rather than one big PR.
@@ -199,22 +203,26 @@ git checkout -b feat/short-description
 git add <files>
 git commit -m "feat: short imperative summary"
 
-# 3. Push and open a PR
+# 3. Verify locally before pushing — this is the real gate; CI doesn't
+#    build PRs
+swift build && swift test
+
+# 4. Push and open a PR
 git push -u origin feat/short-description
 gh pr create --title "feat: short imperative summary" --body "<what/why>"
 
-# 4. Merge once CI passes — pick ONE based on commit count:
+# 5. Merge — pick ONE based on commit count:
 gh pr merge --squash --auto   # single-commit PR
 gh pr merge --rebase --auto   # multi-commit PR
 
-# 5. Clean up locally after merge
+# 6. Clean up locally after merge
 git checkout main
 git pull
 git branch -d feat/short-description
 ```
 
-`--auto` queues the merge to happen automatically as soon as the required
-`build` status check passes — no need to poll CI manually before merging.
+`--auto` merges as soon as the PR is mergeable — with no required status
+checks there is no CI to wait for.
 
 ## Release workflow
 
@@ -249,6 +257,9 @@ contribution process in mind.
 
 ## Known gaps / open questions
 
-- If you add CI changes, note the required status check name is tied to the
-  branch ruleset on `main` — renaming the build job will break the ruleset
-  until it's updated to match.
+- CI no longer gates merges. The `Build` workflow runs only on pushes to
+  `main` (docs-only pushes are skipped via `paths-ignore`) as a post-merge
+  sanity check and to keep the README badge fresh; hosted macOS runners are
+  used there and by the release workflow only. Local `swift build` +
+  `swift test` before pushing is the actual gate. If a required status
+  check is ever re-added, its name must match the branch ruleset on `main`.
