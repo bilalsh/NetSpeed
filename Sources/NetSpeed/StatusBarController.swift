@@ -154,11 +154,18 @@ final class StatusBarController {
     private static let glyphSize: CGFloat = 18
     private static let glyphTextGap: CGFloat = 4
     /// Menu-bar text sizes. Two stacked lines must stay small enough to fit
-    /// the menu bar's height; a single line matches the point size macOS uses
-    /// for the menu-bar clock and date, queried from the system so it tracks
-    /// whatever the OS actually uses rather than a hardcoded guess.
+    /// the menu bar's height. The single line is a fixed 11 pt rather than
+    /// the system menu-bar font (13 pt on macOS 27), which read too heavy
+    /// next to the glyph — a tuned choice, not a guess.
     private static let twoLineFontSize: CGFloat = 9.5
-    private static let oneLineFontSize: CGFloat = NSFont.menuBarFont(ofSize: 0).pointSize
+    private static let oneLineFontSize: CGFloat = 11
+
+    /// Horizontal compression applied to the readout text (see `drawLine`).
+    /// Approximates a condensed typeface while keeping the monospaced-digit
+    /// system font: real condensed faces either aren't reliably available on
+    /// macOS or lose tabular digits, which would make the numbers jiggle as
+    /// the reading ticks inside the fixed-width field.
+    private static let textCondenseFactor: CGFloat = 0.85
     /// Breathing room before the glyph and after the text, so the content
     /// doesn't sit flush against the menu's highlight edge when the status
     /// item is active.
@@ -175,6 +182,7 @@ final class StatusBarController {
         let font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .regular)
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
 
+        let condense = Self.textCondenseFactor
         let lineSizes = lines.map { ($0 as NSString).size(withAttributes: attributes) }
         // Lay the text out in a field of fixed width — the widest reading any
         // realistic speed produces — instead of fitting the current text, so
@@ -183,7 +191,7 @@ final class StatusBarController {
         // reading somehow exceeds it, so nothing is ever clipped.
         let textWidth = max(
             Self.reservedTextWidth(attributes: attributes),
-            lineSizes.map(\.width).max() ?? 0
+            (lineSizes.map(\.width).max() ?? 0) * condense
         )
 
         // A little vertical padding above/below so the glyph doesn't touch
@@ -213,12 +221,12 @@ final class StatusBarController {
                     let lineSize = lineSizes[index]
                     let boxY = index == 0 ? topLineY : bottomLineY
                     let y = boxY + (lineHeight - lineSize.height) / 2
-                    (line as NSString).draw(at: NSPoint(x: textX, y: y), withAttributes: attributes)
+                    drawLine(line, at: NSPoint(x: textX, y: y), condense: condense, attributes: attributes)
                 }
             } else if let line = lines.first {
                 let lineSize = lineSizes[0]
                 let y = (size.height - lineSize.height) / 2
-                (line as NSString).draw(at: NSPoint(x: textX, y: y), withAttributes: attributes)
+                drawLine(line, at: NSPoint(x: textX, y: y), condense: condense, attributes: attributes)
             }
 
             return true
@@ -228,30 +236,52 @@ final class StatusBarController {
         return image
     }
 
+    /// Draws one readout line at `point`, horizontally compressed by
+    /// `condense` (see `textCondenseFactor`). The scale is applied around
+    /// the draw origin, so the text stays left-aligned at `point`.
+    private static func drawLine(
+        _ line: String,
+        at point: NSPoint,
+        condense: CGFloat,
+        attributes: [NSAttributedString.Key: Any]
+    ) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+
+        let transform = NSAffineTransform()
+        transform.translateX(by: point.x, yBy: point.y)
+        transform.scaleX(by: condense, yBy: 1)
+        transform.concat()
+
+        (line as NSString).draw(at: .zero, withAttributes: attributes)
+    }
+
     /// Width of the widest plausible reading, used as a constant text-field
     /// width so the status item's length never changes as the numbers tick
     /// (which would otherwise shove neighbouring menu-bar icons around).
     ///
-    /// Because `SpeedFormatter` rounds the [1000, 1024) band of any unit up
-    /// into the next unit, the mantissa is always < 1000 and never carries a
-    /// thousands separator. The widest line is therefore a "999.9" mantissa
-    /// plus a two-letter unit (kB/MB/GB/TB/PB are all two letters), e.g.
-    /// "↓ 999.9 MB/s"; measuring that for both arrows reserves enough for
-    /// every speed a real connection produces. Absurd values past the largest
-    /// unit are covered by the field-growing fallback in `renderContent`
-    /// rather than being clipped.
+    /// `SpeedFormatter` keeps the mantissa < 1000 (the [1000, 1024) band of
+    /// any unit rounds up into the next, so a thousands separator never
+    /// appears) and rounds mantissas at or above 100 to whole numbers. The
+    /// widest shape is therefore a sub-100 "99.9" mantissa — three digits
+    /// plus a decimal point narrower than a digit, so wider than a whole
+    /// "999" — plus a two-letter unit (kB/MB/GB/TB/PB are all two letters),
+    /// e.g. "↓ 99.9 MB/s"; measuring that for both arrows reserves enough
+    /// for every speed a real connection produces. Absurd values past the
+    /// largest unit are covered by the field-growing fallback in
+    /// `renderContent` rather than being clipped.
     private static func reservedTextWidth(
         attributes: [NSAttributedString.Key: Any]
     ) -> CGFloat {
         let templates = [
-            "↓ 999.9 MB/s",
-            "↑ 999.9 MB/s",
+            "↓ 99.9 MB/s",
+            "↑ 99.9 MB/s",
         ]
         return ceil(
             templates
                 .map { ($0 as NSString).size(withAttributes: attributes).width }
                 .max() ?? 0
-        )
+        ) * Self.textCondenseFactor
     }
 
     /// Draws the monochrome "N" glyph into `rect`, using the *exact* path

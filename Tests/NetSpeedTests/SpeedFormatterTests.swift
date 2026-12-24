@@ -40,10 +40,10 @@ struct SpeedFormatterTests {
         #expect(SpeedFormatter.rate(1_023 * 1_024) == "1 MB")
     }
 
-    @Test("Rounding to one decimal that reaches 1000 rolls into the next unit")
-    func decimalRollover() {
-        // 999.99 MB rounds its mantissa to 1000.0 at one decimal, so it must
-        // roll up into GB rather than render "1000.0 MB".
+    @Test("Rounding that reaches 1000 rolls into the next unit")
+    func roundingRollover() {
+        // 999.99 MB rounds its whole-number mantissa (≥ 100) to 1000, so it
+        // must roll up into GB rather than render "1000 MB".
         #expect(SpeedFormatter.rate(999.99 * 1_024 * 1_024) == "1 GB")
     }
 
@@ -60,6 +60,29 @@ struct SpeedFormatterTests {
         #expect(SpeedFormatter.rate(1_024 * 1_024 * 1_024) == "1 GB")
         #expect(SpeedFormatter.rate(1.5 * 1_024 * 1_024 * 1_024) == "1.5 GB")
         #expect(SpeedFormatter.rate(1_024 * 1_024 * 1_024 * 1_024) == "1 TB")
+    }
+
+    // MARK: - The precision rule: decimals below 100, whole numbers at/above
+
+    @Test("Mantissas below 100 keep one decimal place")
+    func belowHundredKeepsDecimal() {
+        #expect(SpeedFormatter.rate(87.7 * 1_024) == "87.7 kB")
+        #expect(SpeedFormatter.rate(99.9 * 1_024) == "99.9 kB")
+    }
+
+    @Test("Mantissas at or above 100 round to whole numbers")
+    func atOrAboveHundredRoundsToWhole() {
+        // The motivating examples: 127.7 must never render as "127.7",
+        // 298.1 must never render as "298.1".
+        #expect(SpeedFormatter.rate(127.7 * 1_024 * 1_024) == "128 MB")
+        #expect(SpeedFormatter.rate(298.1 * 1_024) == "298 kB")
+    }
+
+    @Test("One-decimal rounding that reaches 100 renders as a whole number")
+    func decimalRoundingReachingHundred() {
+        // 99.96 kB rounds its one-decimal mantissa to 100.0 — at that point
+        // the whole-number rule applies, so it reads "100 kB".
+        #expect(SpeedFormatter.rate(99.96 * 1_024) == "100 kB")
     }
 
     // MARK: - The invariant that makes fixed-width rendering work
