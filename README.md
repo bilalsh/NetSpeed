@@ -36,7 +36,7 @@ Traffic below 1 KiB/s is displayed as 1 kB/s when non-zero.
 
 ## Settings
 
-Choose **Settings…** (⌘,) from the menu-bar item to configure:
+Choose **Settings…** from the menu-bar item to configure:
 
 - **Show download speed** / **Show upload speed**: show either line, or both. At least one always stays on.
 - **Font size**: Small (9 pt), Medium (10 pt, default) or Large (11 pt).
