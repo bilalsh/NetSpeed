@@ -45,7 +45,7 @@ Key source files and their responsibilities:
 | `AppSettings.swift` | `UserDefaults`-backed preferences + `SMAppService` login-item state |
 | `NetworkSampler.swift` | Turns raw byte counters into a bytes/sec rate between two samples |
 | `NetworkCounterReader.swift` | Low-level `sysctl`/`if_msghdr2` interface byte-counter reading |
-| `SpeedFormatter.swift` | Formats a byte rate as a bounded-width "999.9 MB"-style string — no thousands separators |
+| `SpeedFormatter.swift` | Formats a byte rate as a bounded-width "99.9 M"-style string — one-letter units, no thousands separators |
 | `StatusBarController.swift` | Renders the status item content as a single hand-drawn `NSImage`; menu |
 | `SettingsWindowController.swift` | Hosts `SettingsView` in a plain `NSWindow` (no SwiftUI `Settings` scene) |
 | `SettingsView.swift` | The Settings window UI |
@@ -143,6 +143,11 @@ swift test   # requires Xcode, not just Command Line Tools
   neighbouring menu-bar icons). Don't reintroduce `ByteCountFormatter` or
   any comma-formatted output; `SpeedFormatterTests` scans the whole
   realistic range to guard this.
+- **The readout is deliberately terse**: one-letter units (K/M/G/T/P), no
+  "/s" suffix — the sampler ticks every second, so rates are implicitly
+  per second. Don't "restore" the suffixes; VoiceOver users get the
+  spelled-out form ("Download 12.7 kilobytes per second") via
+  `accessibilityDescription`.
 
 ## Git workflow
 

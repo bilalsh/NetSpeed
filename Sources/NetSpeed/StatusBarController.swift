@@ -137,13 +137,30 @@ final class StatusBarController {
         statusItem.button?.setAccessibilityLabel(accessibilityDescription(lines: lines))
     }
 
+    /// Spoken words for the readout's one-letter units, so VoiceOver says
+    /// "kilobytes" instead of reading a bare "K" as a letter.
+    private static let spokenUnits: [String: String] = [
+        "K": "kilobytes",
+        "M": "megabytes",
+        "G": "gigabytes",
+        "T": "terabytes",
+        "P": "petabytes",
+    ]
+
     private func accessibilityDescription(lines: [String]) -> String {
-        // Reuse the same arrow-prefixed strings but spell them out:
-        // "↓ 1.2 MB/s" -> "Download 1.2 MB per second"
+        // The visual readout is deliberately terse ("↓ 12.7 K"); spell it
+        // out for VoiceOver — which would read a bare unit as a letter —
+        // and make the implicit per-second rate explicit:
+        // "↓ 12.7 K" -> "Download 12.7 kilobytes per second"
         lines.map { line in
-            line.hasPrefix("↓")
-                ? "Download " + line.dropFirst(2)
-                : "Upload " + line.dropFirst(2)
+            let direction = line.hasPrefix("↓") ? "Download" : "Upload"
+            let body = line.dropFirst(2) // skip the arrow and the space
+            guard let space = body.firstIndex(of: " ") else {
+                return "\(direction) \(body)" // "0" and "—" carry no unit
+            }
+            let magnitude = body[..<space]
+            let unit = Self.spokenUnits[String(body[body.index(after: space)...])]
+            return "\(direction) \(magnitude) \(unit.map { "\($0) per second" } ?? "per second")"
         }.joined(separator: ", ")
     }
 
@@ -265,17 +282,17 @@ final class StatusBarController {
     /// appears) and rounds mantissas at or above 100 to whole numbers. The
     /// widest shape is therefore a sub-100 "99.9" mantissa — three digits
     /// plus a decimal point narrower than a digit, so wider than a whole
-    /// "999" — plus a two-letter unit (kB/MB/GB/TB/PB are all two letters),
-    /// e.g. "↓ 99.9 MB/s"; measuring that for both arrows reserves enough
-    /// for every speed a real connection produces. Absurd values past the
-    /// largest unit are covered by the field-growing fallback in
-    /// `renderContent` rather than being clipped.
+    /// "999" — plus a one-letter unit (K/M/G/T/P are all one letter), e.g.
+    /// "↓ 99.9 M"; measuring that for both arrows reserves enough for every
+    /// speed a real connection produces. Absurd values past the largest
+    /// unit are covered by the field-growing fallback in `renderContent`
+    /// rather than being clipped.
     private static func reservedTextWidth(
         attributes: [NSAttributedString.Key: Any]
     ) -> CGFloat {
         let templates = [
-            "↓ 99.9 MB/s",
-            "↑ 99.9 MB/s",
+            "↓ 99.9 M",
+            "↑ 99.9 M",
         ]
         return ceil(
             templates
@@ -385,7 +402,10 @@ final class StatusBarController {
             return "\(arrow) 0"
         }
 
-        return "\(arrow) \(SpeedFormatter.rate(value))/s"
+        // No "/s" suffix: the sampler ticks every second, so every reading
+        // is implicitly a per-second rate — dropping the suffix keeps the
+        // readout (and its reserved width) tight.
+        return "\(arrow) \(SpeedFormatter.rate(value))"
     }
 
     // MARK: - Actions

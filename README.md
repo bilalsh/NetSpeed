@@ -21,18 +21,20 @@ A small monochrome icon sits to the left of the readout. When both download
 and upload are shown, they stack as two lines:
 
 ```text
-↓ 1.2 MB/s
-↑ 84 kB/s
+↓ 1.2 M
+↑ 84 K
 ```
 
 When only one is enabled, it shows as a single line instead, since there's
 no second line to make room for:
 
 ```text
-↓ 1.2 MB/s
+↓ 1.2 M
 ```
 
-Traffic below 1 KiB/s is displayed as 1 kB/s when non-zero.
+Rates are bytes per second — the app samples every second, so the readout
+shows just the magnitude and a one-letter unit (K, M, G, T, P). Traffic
+below 1 KiB/s is displayed as 1 K when non-zero.
 
 ## Settings
 
