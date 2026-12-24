@@ -15,8 +15,8 @@ set -euo pipefail
 
 APP_NAME="NetSpeed"
 BUNDLE_ID="local.netspeed"
-VERSION="0.3.0"
-BUILD_NUMBER="5"
+VERSION="0.3.1"
+BUILD_NUMBER="6"
 
 BUILD_DIR=".build/release"
 APP_DIR="${APP_NAME}.app"
