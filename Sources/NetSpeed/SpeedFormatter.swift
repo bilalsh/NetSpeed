@@ -17,9 +17,14 @@ import Foundation
 /// neighbouring menu-bar icons — as readings tick. Instead any mantissa in
 /// [1000, 1024) is rounded *up* into the next unit (1001 kB → "1 MB"), so
 /// the mantissa is always < 1000 and a thousands separator never appears.
-/// The rendered width is therefore bounded by the fixed "999.9 MB" shape
-/// (every unit is two letters), which `StatusBarController.reservedTextWidth`
-/// reserves as a constant text-field width.
+///
+/// Mantissas at or above 100 round to whole numbers ("128 MB", "298 kB") —
+/// a decimal there adds width without information — while anything below
+/// 100 keeps one decimal ("87.7 kB"). The widest possible output is then
+/// the "99.9" shape (three digits plus a decimal point narrower than a
+/// digit, so wider than a whole "999"), and with every unit two letters,
+/// `StatusBarController.reservedTextWidth` reserves that shape as a
+/// constant text-field width.
 enum SpeedFormatter {
 
     /// Binary units, smallest first. Every unit is exactly two letters, so
@@ -29,7 +34,8 @@ enum SpeedFormatter {
     /// Formats `bytesPerSecond` as "magnitude unit", e.g. "117.7 MB".
     ///
     /// Rates below 1 kB/s round up to at least "1 kB" so the readout never
-    /// shows raw byte rates like "960 bytes/s".
+    /// shows raw byte rates like "960 bytes/s". Mantissas below 100 keep
+    /// one decimal place; at or above 100 they round to whole numbers.
     static func rate(_ bytesPerSecond: Double) -> String {
         // Below 1 kB/s: round up to at least 1 kB so we never show raw bytes.
         guard bytesPerSecond >= 1_024 else {
@@ -47,9 +53,15 @@ enum SpeedFormatter {
             unitIndex += 1
         }
 
-        // Round to one decimal place; if that pushes the mantissa to 1000,
-        // roll into the next unit once more so it still stays < 1000.
-        var mantissa = (value * 10).rounded() / 10
+        // Round the mantissa for display: below 100 keep one decimal place
+        // ("87.7 kB"); at or above 100 round to a whole number ("128 MB"),
+        // since a decimal there just adds width without information.
+        var mantissa = value < 100 ? (value * 10).rounded() / 10 : value.rounded()
+
+        // Rounding can push the mantissa to 1000 (999.6 MB → 1000): roll
+        // into the next unit once more so it stays < 1000 and never needs a
+        // thousands separator. The rolled value is < 1, so one decimal
+        // applies again.
         if mantissa >= 1_000 && unitIndex < units.count - 1 {
             unitIndex += 1
             mantissa = ((value / 1_024) * 10).rounded() / 10
