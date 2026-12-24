@@ -14,6 +14,13 @@ on:
 permissions:
   contents: read
 
+# Only the newest push to main matters here (badge + sanity check): a newer
+# merge cancels any still-queued or running build instead of letting stale
+# runs squat on the scarce hosted macOS slots.
+concurrency:
+  group: build-main
+  cancel-in-progress: true
+
 # This workflow deliberately does not gate merges: the branch ruleset on
 # main has no required status checks, and PRs aren't built at all. The
 # actual gate is local — build and test before pushing (`swift build &&
