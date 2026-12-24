@@ -39,7 +39,6 @@ Traffic below 1 KiB/s is displayed as 1 kB/s when non-zero.
 Choose **Settings…** from the menu-bar item to configure:
 
 - **Show download speed** / **Show upload speed**: show either line, or both. At least one always stays on.
-- **Font size**: Small (9 pt), Medium (10 pt, default) or Large (11 pt).
 - **Launch at login**: enabled automatically on first run; turn it off any time.
 
 ## Download
@@ -72,6 +71,7 @@ and install to `/Applications`:
 ```text
 .github/workflows/         CI build and release workflows
 Sources/NetSpeed/          Swift sources
+Tests/NetSpeedTests/       Unit tests (swift test)
 Resources/AppIcon.iconset  App icon at all macOS sizes (built into AppIcon.icns)
 docs/branding/             Icon and GitHub social-preview artwork (SVG + PNG)
 build.sh                   Builds, signs and optionally installs NetSpeed.app
