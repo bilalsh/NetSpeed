@@ -62,6 +62,17 @@ struct NetSpeedApp: App {
         Settings {
             EmptyView()
         }
+        .commands {
+            // Drop the "Settings…" (⌘,) item SwiftUI would otherwise add to
+            // the app menu for this scene: its action would open the empty
+            // scene as a blank second window next to the real one. The real
+            // settings open from the status-item menu, so with the item gone
+            // ⌘, is simply inert instead of hijacked. (A working global
+            // shortcut would be moot anyway — an LSUIElement app only shows
+            // its menu bar while one of its windows is key, i.e. while the
+            // settings window is already open.)
+            CommandGroup(replacing: .appSettings) { }
+        }
     }
 }
 
