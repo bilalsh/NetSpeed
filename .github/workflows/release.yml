@@ -14,6 +14,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The release notes and artifact name come from the tag, but the app
+      # bundle's CFBundleShortVersionString comes from VERSION in build.sh.
+      # If the two drift, the release ships a zip named v0.3.1 containing a
+      # 0.3.0 app — so fail loudly before building anything.
+      - name: Verify tag matches VERSION in build.sh
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          script_version="$(grep -E '^VERSION=' build.sh | cut -d'"' -f2)"
+          if [[ "$tag_version" != "$script_version" ]]; then
+            echo "error: tag ${GITHUB_REF_NAME} does not match VERSION=${script_version} in build.sh" >&2
+            exit 1
+          fi
+
       - name: Build app bundle
         run: ./build.sh
 
